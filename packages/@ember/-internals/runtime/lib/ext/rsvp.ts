@@ -1,14 +1,14 @@
 import * as RSVP from 'rsvp';
-import { _backburner, _rsvpErrorQueue } from '@ember/runloop';
+import { scheduler } from '@ember/-internals/scheduling/scheduler';
 import { getDispatchOverride } from '@ember/-internals/error-handling';
 import { assert } from '@ember/debug';
 
-RSVP.configure('async', (callback: unknown, promise: unknown) => {
-  _backburner.schedule('actions', null, callback, promise);
+RSVP.configure('async', (callback: (promise: unknown) => void, promise: unknown) => {
+  scheduler.task(callback, promise);
 });
 
-RSVP.configure('after', (cb: unknown) => {
-  _backburner.schedule(_rsvpErrorQueue, null, cb);
+RSVP.configure('after', (cb: () => void) => {
+  scheduler.afterBatch(cb);
 });
 
 RSVP.on('error', onerrorDefault);

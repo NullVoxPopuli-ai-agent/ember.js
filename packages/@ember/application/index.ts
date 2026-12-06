@@ -9,7 +9,7 @@ import { ENV } from '@ember/-internals/environment/lib/env';
 import hasDOM from '@ember/-internals/browser-environment/lib/has-dom';
 import { assert } from '@ember/debug';
 import { DEBUG } from '@glimmer/env';
-import { join, once, run, schedule } from '@ember/runloop';
+import { scheduler } from '@ember/-internals/scheduling/scheduler';
 import libraries from '@ember/-internals/metal/lib/libraries';
 import RSVP from '@ember/-internals/runtime/lib/ext/rsvp';
 import EventDispatcher from '@ember/-internals/views/lib/system/event_dispatcher';
@@ -490,7 +490,7 @@ class Application extends Engine {
     // If it's not actually a Document then it will evaluate false which is fine for our
     // purposes.
     if (document === null || (document as Document).readyState !== 'loading') {
-      schedule('actions', this, this.domReady);
+      scheduler.task(() => this.domReady());
     } else {
       // Ideally we'd just check `document instanceof Document` but currently some tests pass a fake document.
       assert(
@@ -502,7 +502,7 @@ class Application extends Engine {
 
       let callback = () => {
         document.removeEventListener('DOMContentLoaded', callback);
-        run(this, this.domReady);
+        scheduler.newBatch(() => this.domReady());
       };
 
       document.addEventListener('DOMContentLoaded', callback);
@@ -637,7 +637,7 @@ class Application extends Engine {
     this._readinessDeferrals--;
 
     if (this._readinessDeferrals === 0) {
-      once(this, this.didBecomeReady);
+      scheduler.taskOnce(this, this.didBecomeReady);
     }
   }
 
@@ -819,12 +819,12 @@ class Application extends Engine {
 
     function handleReset(this: Application) {
       assert('expected instance', instance);
-      run(instance, 'destroy');
+      scheduler.newBatch(() => instance.destroy());
       this._buildDeprecatedInstance();
-      schedule('actions', this, '_bootSync');
+      scheduler.task(() => this._bootSync());
     }
 
-    join(this, handleReset);
+    scheduler.batch(() => handleReset.call(this));
   }
 
   /**
@@ -1102,7 +1102,7 @@ class Application extends Engine {
         .boot(options)
         .then(() => instance.visit(url))
         .catch((error) => {
-          run(instance, 'destroy');
+          scheduler.newBatch(() => instance.destroy());
           throw error;
         });
     });

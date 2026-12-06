@@ -1,6 +1,6 @@
 import type Owner from '@ember/owner';
 import { getOwner } from '@ember/-internals/owner';
-import { _backburner, next } from '@ember/runloop';
+import { scheduler } from '@ember/-internals/scheduling/scheduler';
 import { get } from '@ember/-internals/metal/lib/property_get';
 import { dasherize } from '@ember/-internals/string';
 import { DEPRECATIONS, deprecateUntil } from '@ember/-internals/deprecations';
@@ -165,7 +165,7 @@ class TypeWatcher {
       consumeTag(tagFor(records, '[]'));
 
       if (hasBeenAccessed === true) {
-        next(onChange);
+        scheduler.next(onChange);
       } else {
         hasBeenAccessed = true;
       }
@@ -486,10 +486,10 @@ export default class DataAdapter<T> extends EmberObject {
           this.recordsWatchers.forEach((watcher) => watcher.revalidate());
         };
 
-        _backburner.on('end', this.flushWatchers);
+        scheduler.onBatchEnd(this.flushWatchers);
       }
     } else if (this.typeWatchers.size === 0 && this.recordsWatchers.size === 0) {
-      _backburner.off('end', this.flushWatchers);
+      scheduler.offBatchEnd(this.flushWatchers);
       this.flushWatchers = null;
     }
   }
@@ -508,7 +508,7 @@ export default class DataAdapter<T> extends EmberObject {
     this.releaseMethods.forEach((fn) => fn());
 
     if (this.flushWatchers) {
-      _backburner.off('end', this.flushWatchers);
+      scheduler.offBatchEnd(this.flushWatchers);
     }
   }
 

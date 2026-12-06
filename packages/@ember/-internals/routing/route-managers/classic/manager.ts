@@ -16,7 +16,7 @@ import { precompileTemplate } from '@ember/template-compilation';
 import { createConstRef } from '@glimmer/reference/lib/reference';
 import { CLASSIC_OUTLET } from './outlet-component';
 import { Promise as RSVPPromise } from 'rsvp';
-import { cancel, scheduleOnce } from '@ember/runloop';
+import { scheduler } from '@ember/-internals/scheduling/scheduler';
 import type { InternalRouteInfo, RouteInfo, Transition } from 'router_js';
 import { throwIfAborted } from 'router_js';
 import type Route from '@ember/routing/route';
@@ -105,8 +105,7 @@ export class ClassicRouteManager implements RouteManagerWithClassicInterop<Class
     // directly: the event bubbles through `actions.loading` handlers first,
     // and only the router's default handler (dispatching back through
     // `handleLoadingEvent` below) enters the substate.
-    bucket.loadingSubstateTimer = scheduleOnce(
-      'routerTransitions',
+    bucket.loadingSubstateTimer = scheduler.transitionOnce(
       this,
       this.triggerLoadingEvent,
       bucket,
@@ -174,7 +173,7 @@ export class ClassicRouteManager implements RouteManagerWithClassicInterop<Class
   didEnter(bucket: ClassicRouteBucket, state: ClassicDidEnterState): void {
     // Cancel a pending loading substate if `enter` resolved first.
     if (bucket.loadingSubstateTimer) {
-      cancel(bucket.loadingSubstateTimer);
+      scheduler.cancel(bucket.loadingSubstateTimer);
       bucket.loadingSubstateTimer = null;
     }
 

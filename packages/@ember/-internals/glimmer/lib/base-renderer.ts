@@ -1,7 +1,7 @@
 import { ENV } from '@ember/-internals/environment/lib/env';
 import type { InternalOwner } from '@ember/-internals/owner';
 import { assert } from '@ember/debug';
-import { _backburner, _getCurrentRunLoop } from '@ember/runloop';
+import { scheduler } from '@ember/-internals/scheduling/scheduler';
 import {
   associateDestroyableChild,
   destroy,
@@ -379,7 +379,7 @@ export class RendererState {
   }
 
   scheduleRevalidate(): void {
-    _backburner.scheduleOnce('render', this, this.revalidate);
+    scheduler.render(this, this.revalidate);
   }
 
   /**
@@ -564,15 +564,15 @@ function loopEnd() {
         throw new Error('infinite rendering invalidation detected');
       }
       loops++;
-      return _backburner.join(null, NO_OP);
+      return scheduler.batch(NO_OP);
     }
   }
   loops = 0;
   resolveRenderPromise();
 }
 
-_backburner.on('begin', loopBegin);
-_backburner.on('end', loopEnd);
+scheduler.onBatchStart(loopBegin);
+scheduler.onBatchEnd(loopEnd);
 
 interface RenderSettledDeferred {
   promise: Promise<void>;
@@ -597,8 +597,8 @@ export function renderSettled() {
      * Only the `end` event of a run loop resolves the promise.
      * With no run loop open, start one.
      */
-    if (!_getCurrentRunLoop()) {
-      _backburner.schedule('actions', null, NO_OP);
+    if (!scheduler.inBatch()) {
+      scheduler.task(NO_OP);
     }
   }
 
@@ -610,7 +610,7 @@ function resolveRenderPromise() {
     let resolve = renderSettledDeferred.resolve;
     renderSettledDeferred = null;
 
-    _backburner.join(null, resolve);
+    scheduler.batch(resolve);
   }
 }
 

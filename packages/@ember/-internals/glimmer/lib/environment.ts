@@ -6,7 +6,7 @@ import getDebugName from '@ember/-internals/utils/lib/get-debug-name';
 import { constructStyleDeprecationMessage } from '@ember/-internals/views/lib/system/utils';
 import { assert, deprecate, warn } from '@ember/debug';
 import type { DeprecationOptions } from '@ember/debug/lib/deprecate';
-import { schedule, _backburner } from '@ember/runloop';
+import { scheduler } from '@ember/-internals/scheduling/scheduler';
 import { DEBUG } from '@glimmer/env';
 import setGlobalContext from '@glimmer/global-context';
 import type { EnvironmentDelegate } from '@glimmer/runtime/lib/environment';
@@ -21,7 +21,7 @@ import toBool from './utils/to-bool';
 
 setGlobalContext({
   scheduleRevalidate() {
-    _backburner.ensureInstance();
+    scheduler.ensureBatch();
   },
 
   toBool,
@@ -33,11 +33,11 @@ setGlobalContext({
   setPath: set,
 
   scheduleDestroy(destroyable, destructor) {
-    schedule('actions', null, destructor, destroyable);
+    scheduler.task(destructor, destroyable);
   },
 
   scheduleDestroyed(finalizeDestructor) {
-    schedule('destroy', null, finalizeDestructor);
+    scheduler.destroy(finalizeDestructor);
   },
 
   warnIfStyleNotTrusted(value: unknown) {

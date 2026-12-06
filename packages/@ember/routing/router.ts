@@ -32,7 +32,7 @@ import EmberObject from '@ember/object';
 import Evented from '@ember/object/evented';
 import { queryParamArray } from '@ember/-internals/routing/route-managers/classic/query-params';
 import { assert, info } from '@ember/debug';
-import { cancel, later, once, run } from '@ember/runloop';
+import { scheduler, type ScheduledWork } from '@ember/-internals/scheduling/scheduler';
 import { associateDestroyableChild } from '@glimmer/destroyable';
 import { DEBUG } from '@glimmer/env';
 import {
@@ -519,7 +519,7 @@ class EmberRouter extends EmberObject {
       }
 
       updateURL(path: string) {
-        once(() => {
+        scheduler.taskOnce(null, () => {
           location.setURL(path);
           router.currentURL = path;
         });
@@ -570,7 +570,7 @@ class EmberRouter extends EmberObject {
 
       routeDidChange(transition: Transition) {
         router.currentRoute = transition.to!;
-        once(() => {
+        scheduler.taskOnce(null, () => {
           sendEvent(router, 'routeDidChange', [transition]);
 
           if (DEBUG) {
@@ -617,7 +617,7 @@ class EmberRouter extends EmberObject {
             location.replaceURL!(url);
             router.currentURL = url;
           };
-          once(doReplaceURL);
+          scheduler.taskOnce(null, doReplaceURL);
         } else {
           this.updateURL(url);
         }
@@ -631,15 +631,15 @@ class EmberRouter extends EmberObject {
         return router.isDestroying || router.isDestroyed;
       }
 
-      #pendingOutletFlush: ReturnType<typeof later> | null = null;
+      #pendingOutletFlush: ScheduledWork | null = null;
 
       protected override scheduleOutletUpdate(immediate = false): void {
         if (immediate) {
           if (this.#pendingOutletFlush !== null) {
-            cancel(this.#pendingOutletFlush);
+            scheduler.cancel(this.#pendingOutletFlush);
             this.#pendingOutletFlush = null;
           }
-          once(router as any, '_setOutlets');
+          scheduler.taskOnce(router, router._setOutlets);
           return;
         }
 
@@ -660,7 +660,7 @@ class EmberRouter extends EmberObject {
         if (this.#pendingOutletFlush !== null) {
           return;
         }
-        this.#pendingOutletFlush = later(() => {
+        this.#pendingOutletFlush = scheduler.later(() => {
           this.#pendingOutletFlush = null;
           if (router.isDestroying || router.isDestroyed) {
             return;
@@ -672,7 +672,7 @@ class EmberRouter extends EmberObject {
 
       cancelPendingOutletUpdate(): void {
         if (this.#pendingOutletFlush !== null) {
-          cancel(this.#pendingOutletFlush);
+          scheduler.cancel(this.#pendingOutletFlush);
           this.#pendingOutletFlush = null;
         }
       }
@@ -1024,7 +1024,7 @@ class EmberRouter extends EmberObject {
       for (let id in instanceMap) {
         let instance: EngineInstance | undefined = instanceMap[id];
         assert('has instance', instance);
-        run(instance, 'destroy');
+        scheduler.newBatch(() => instance.destroy());
       }
     }
   }
@@ -1036,7 +1036,7 @@ class EmberRouter extends EmberObject {
   */
   _activeQPChanged(queryParameterName: string, newValue: unknown) {
     this._queuedQPChanges[queryParameterName] = newValue;
-    once(this, this._fireQueryParamTransition);
+    scheduler.taskOnce(this, this._fireQueryParamTransition);
   }
 
   // The queryParameterName is QueryParam['urlKey']

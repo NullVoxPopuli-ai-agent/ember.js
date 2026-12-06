@@ -1,4 +1,4 @@
-import { schedule, join } from '@ember/runloop';
+import { scheduler } from '@ember/-internals/scheduling/scheduler';
 /**
 @module ember
 */
@@ -26,9 +26,9 @@ const InternalContainerProxyMixin = InternalMixin.create({
     let container = this.__container__;
 
     if (container) {
-      join(() => {
+      scheduler.batch(() => {
         container.destroy();
-        schedule('destroy', container, 'finalizeDestroy');
+        scheduler.destroy(() => container.finalizeDestroy());
       });
     }
 

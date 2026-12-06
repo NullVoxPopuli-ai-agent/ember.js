@@ -1,5 +1,5 @@
 import EmberObject from '@ember/object';
-import { bind } from '@ember/runloop';
+import { scheduler } from '@ember/-internals/scheduling/scheduler';
 import type { default as EmberLocation, UpdateCallback } from '@ember/routing/location';
 import { getHash } from './lib/location-utils';
 
@@ -128,16 +128,18 @@ export default class HashLocation extends EmberObject implements EmberLocation {
   */
   onUpdateURL(callback: UpdateCallback): void {
     this._removeEventListener();
-    this._hashchangeHandler = bind(this, function (this: HashLocation, _event: Event) {
-      let path = this.getURL();
-      if (this.lastSetURL === path) {
-        return;
-      }
+    this._hashchangeHandler = () => {
+      scheduler.batch(() => {
+        let path = this.getURL();
+        if (this.lastSetURL === path) {
+          return;
+        }
 
-      this.lastSetURL = null;
+        this.lastSetURL = null;
 
-      callback(path);
-    });
+        callback(path);
+      });
+    };
 
     window.addEventListener('hashchange', this._hashchangeHandler);
   }

@@ -3,7 +3,7 @@ import { getOwner } from '@ember/-internals/owner';
 import type { InternalOwner } from '@ember/-internals/owner';
 import { assert } from '@ember/debug';
 import type Route from '@ember/routing/route';
-import type { scheduleOnce } from '@ember/runloop';
+import type { ScheduledWork } from '@ember/-internals/scheduling/scheduler';
 
 export class ClassicRouteBucket {
   // The route's controller, read through as a getter so there is a single
@@ -24,7 +24,7 @@ export class ClassicRouteBucket {
   // Runloop timer for the pending loading-event dispatch scheduled during
   // willEnter. Per-bucket so concurrent routes track their own timers and
   // didEnter can cancel the right one.
-  loadingSubstateTimer: ReturnType<typeof scheduleOnce> | null = null;
+  loadingSubstateTimer: ScheduledWork | null = null;
 
   constructor(public route: Route) {}
 }

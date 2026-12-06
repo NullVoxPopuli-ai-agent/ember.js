@@ -105,6 +105,7 @@ export class ClassicRouteManager implements RouteManagerWithClassicInterop<Class
     // directly: the event bubbles through `actions.loading` handlers first,
     // and only the router's default handler (dispatching back through
     // `handleLoadingEvent` below) enters the substate.
+    /** Without a run loop: a microtask. */
     bucket.loadingSubstateTimer = scheduler.scheduleOnce(
       'routerTransitions',
       this,

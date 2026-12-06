@@ -1,4 +1,3 @@
-import { ENV } from '@ember/-internals/environment/lib/env';
 import type { InternalOwner } from '@ember/-internals/owner';
 import { assert } from '@ember/debug';
 import { scheduler } from '@ember/-internals/scheduling/scheduler';
@@ -48,15 +47,12 @@ import { EvaluationContextImpl } from '@glimmer/opcode-compiler/lib/program-cont
  * Each arrow is also a destroyable parent → child link.
  * The destruction of a part destroys everything to its right.
  *
- * The run loop hooks keep every renderer in the `renderers` list current.
- * They come after `BaseRenderer`.
+ * The scheduler keeps every renderer in the `renderers` list current.
  */
 
 export type IBuilder = (env: Environment, cursor: Cursor) => TreeBuilder;
 
 type IntoTarget = Cursor | Element | SimpleElement;
-
-const NO_OP = () => {};
 
 /**
  * Wraps a render function so that it runs until its first error.
@@ -291,8 +287,8 @@ export class RendererState {
     } finally {
       /**
        * After an error, mark the state as current.
-       * If it stays invalid, `loopEnd` starts one more run loop,
-       * and that run loop throws the same error again.
+       * If it stays invalid, the scheduler renders it again,
+       * and that render throws the same error again.
        */
       if (!completedWithoutError) {
         this.#lastRevision = valueForTag(CURRENT_TAG);
@@ -379,7 +375,7 @@ export class RendererState {
   }
 
   scheduleRevalidate(): void {
-    scheduler.scheduleOnce('render', this, this.revalidate);
+    scheduler.scheduleRender(this);
   }
 
   /**
@@ -507,25 +503,10 @@ export class BaseRenderer {
 
 /**
  * ----------------------------------------------------------------------------
- * Run loop hooks
+ * Registered renderers
  * ----------------------------------------------------------------------------
  *
- * Backburner emits `begin` and `end` for each run loop.
- * These two events keep every registered renderer current:
- *
- *   begin ───► loopBegin   each renderer schedules `revalidate`
- *     │                    in the `render` queue
- *     ▼
- *   queues flush           `revalidate` renders the roots,
- *     │                    if a tracked value changed
- *     ▼
- *   end ─────► loopEnd     is every renderer valid?
- *
- *                            yes → resolve `renderSettled()`
- *                            no  → start one more run loop, back to `begin`
- *
- * The answer is "no" when code that ran after the `render` queue
- * changed a tracked value.
+ * The scheduler keeps every registered renderer current.
  */
 
 export function _resetRenderers() {
@@ -543,75 +524,11 @@ function deregister(renderer: BaseRenderer): void {
   renderers.splice(index, 1);
 }
 
-function loopBegin(): void {
-  for (let renderer of renderers) {
-    renderer.rerender();
-  }
-}
-
-/**
- * The number of run loops in a row that `loopEnd` started.
- */
-let loops = 0;
-
-function loopEnd() {
-  for (let renderer of renderers) {
-    if (!renderer.isValid()) {
-      if (loops > ENV._RERENDER_LOOP_LIMIT) {
-        loops = 0;
-        // TODO: do something better
-        renderer.destroy();
-        throw new Error('infinite rendering invalidation detected');
-      }
-      loops++;
-      return scheduler.join(NO_OP);
-    }
-  }
-  loops = 0;
-  resolveRenderPromise();
-}
-
-scheduler.on('begin', loopBegin);
-scheduler.on('end', loopEnd);
-
-interface RenderSettledDeferred {
-  promise: Promise<void>;
-  resolve: () => void;
-}
-
-let renderSettledDeferred: RenderSettledDeferred | null = null;
-
 /**
  * Returns a promise that resolves when rendering settles.
- *
- * Rendering is settled when every renderer is valid at the end of a run loop.
- * All callers that wait at the same time get the same promise.
  */
-export function renderSettled() {
-  if (renderSettledDeferred === null) {
-    let resolve!: () => void;
-    let promise = new Promise<void>((r) => (resolve = r));
-    renderSettledDeferred = { promise, resolve };
-
-    /**
-     * Only the `end` event of a run loop resolves the promise.
-     * With no run loop open, start one.
-     */
-    if (!scheduler.hasRunLoop()) {
-      scheduler.schedule('actions', NO_OP);
-    }
-  }
-
-  return renderSettledDeferred.promise;
-}
-
-function resolveRenderPromise() {
-  if (renderSettledDeferred !== null) {
-    let resolve = renderSettledDeferred.resolve;
-    renderSettledDeferred = null;
-
-    scheduler.join(resolve);
-  }
+export function renderSettled(): Promise<void> {
+  return scheduler.renderSettled();
 }
 
 /**

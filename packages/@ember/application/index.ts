@@ -490,6 +490,7 @@ class Application extends Engine {
     // If it's not actually a Document then it will evaluate false which is fine for our
     // purposes.
     if (document === null || (document as Document).readyState !== 'loading') {
+      /** Without a run loop: a microtask. */
       scheduler.schedule('actions', () => this.domReady());
     } else {
       // Ideally we'd just check `document instanceof Document` but currently some tests pass a fake document.
@@ -502,6 +503,7 @@ class Application extends Engine {
 
       let callback = () => {
         document.removeEventListener('DOMContentLoaded', callback);
+        /** Without a run loop: a plain call. */
         scheduler.run(() => this.domReady());
       };
 
@@ -637,6 +639,7 @@ class Application extends Engine {
     this._readinessDeferrals--;
 
     if (this._readinessDeferrals === 0) {
+      /** Without a run loop: a microtask. */
       scheduler.scheduleOnce('actions', this, this.didBecomeReady);
     }
   }
@@ -819,11 +822,14 @@ class Application extends Engine {
 
     function handleReset(this: Application) {
       assert('expected instance', instance);
+      /** Without a run loop: a plain call. */
       scheduler.run(() => instance.destroy());
       this._buildDeprecatedInstance();
+      /** Without a run loop: a microtask. */
       scheduler.schedule('actions', () => this._bootSync());
     }
 
+    /** Without a run loop: a plain call. */
     scheduler.join(() => handleReset.call(this));
   }
 
@@ -1102,6 +1108,7 @@ class Application extends Engine {
         .boot(options)
         .then(() => instance.visit(url))
         .catch((error) => {
+          /** Without a run loop: a plain call. */
           scheduler.run(() => instance.destroy());
           throw error;
         });

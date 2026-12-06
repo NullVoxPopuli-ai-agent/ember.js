@@ -129,6 +129,7 @@ export default class HashLocation extends EmberObject implements EmberLocation {
   onUpdateURL(callback: UpdateCallback): void {
     this._removeEventListener();
     this._hashchangeHandler = () => {
+      /** Without a run loop: a plain call. */
       scheduler.join(() => {
         let path = this.getURL();
         if (this.lastSetURL === path) {

@@ -26,8 +26,10 @@ const InternalContainerProxyMixin = InternalMixin.create({
     let container = this.__container__;
 
     if (container) {
+      /** Without a run loop: a plain call. */
       scheduler.join(() => {
         container.destroy();
+        /** Without a run loop: a microtask. */
         scheduler.schedule('destroy', () => container.finalizeDestroy());
       });
     }

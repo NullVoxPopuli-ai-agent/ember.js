@@ -165,6 +165,7 @@ class TypeWatcher {
       consumeTag(tagFor(records, '[]'));
 
       if (hasBeenAccessed === true) {
+        /** Without a run loop: `setTimeout`. */
         scheduler.next(onChange);
       } else {
         hasBeenAccessed = true;
@@ -486,6 +487,7 @@ export default class DataAdapter<T> extends EmberObject {
           this.recordsWatchers.forEach((watcher) => watcher.revalidate());
         };
 
+        /** Without a run loop: `end` never fires. */
         scheduler.on('end', this.flushWatchers);
       }
     } else if (this.typeWatchers.size === 0 && this.recordsWatchers.size === 0) {

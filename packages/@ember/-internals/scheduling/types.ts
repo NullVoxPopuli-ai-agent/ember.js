@@ -19,42 +19,37 @@ export type RunLoopEvent = 'begin' | 'end';
 
 /**
  * How Ember's own code schedules work.
- *
- * The framework schedules through this interface only,
- * never through backburner or `@ember/runloop`,
- * so a different scheduler (RFC 957) can replace the classic one
- * in `scheduler.ts`, with no change at the call sites.
- *
- * The names and the behavior are those of the classic run loop.
- * A scheduler without a run loop does not have that behavior:
- * it does not promise queue order or a flush when `run` returns.
+ * Only `scheduler.ts` chooses the implementation.
  */
 export interface FrameworkScheduler {
   /**
-   * Runs `fn` in the current run loop, or in a new one if none is open.
+   * Every scheduler renders, so these three have no run loop meaning.
    */
+  scheduleRender(state: { revalidate(): void }): void;
+
+  /**
+   * A tracked value changed: make sure that a render happens.
+   */
+  scheduleRevalidate(): void;
+
+  renderSettled(): Promise<void>;
+
+  /**
+   * The rest is the classic run loop.
+   * The comment on each method says what it is without a run loop.
+   */
+
+  /** Without a run loop: a plain call. */
   join<T>(fn: () => T): T;
 
-  /**
-   * Runs `fn` in a new run loop, also when one is open.
-   */
+  /** Without a run loop: a plain call. */
   run<T>(fn: () => T): T;
 
-  hasRunLoop(): boolean;
-
-  /**
-   * Opens a run loop if none is open.
-   * It ends after the current synchronous work.
-   */
-  ensureRunLoop(): void;
-
+  /** Without a run loop: a microtask, with no queue order. */
   schedule(queue: Queue, fn: () => void): void;
   schedule<A>(queue: Queue, fn: (arg: A) => void, arg: A): void;
 
-  /**
-   * Schedules once per run loop for each target and method.
-   * The last arguments win.
-   */
+  /** Without a run loop: one microtask for each target and method. */
   scheduleOnce<T, A extends unknown[]>(
     queue: Queue,
     target: T,
@@ -62,12 +57,15 @@ export interface FrameworkScheduler {
     ...args: A
   ): ScheduledWork;
 
+  /** Without a run loop: `setTimeout`. */
   next(fn: () => void): ScheduledWork;
 
+  /** Without a run loop: `setTimeout`. */
   later(fn: () => void, wait: number): ScheduledWork;
 
   cancel(work: ScheduledWork | null | undefined): boolean;
 
+  /** Without a run loop: never fires. */
   on(event: RunLoopEvent, fn: () => void): void;
   off(event: RunLoopEvent, fn: () => void): void;
 }

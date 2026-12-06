@@ -184,6 +184,7 @@ class Helper<S = unknown> extends FrameworkObject {
     @since 1.13.0
   */
   recompute() {
+    /** Without a run loop: a plain call. */
     scheduler.join(() => dirtyTag(this[RECOMPUTE_TAG]));
   }
 }
@@ -217,6 +218,7 @@ class PlainHelper {
   }
 
   recompute() {
+    /** Without a run loop: a plain call. */
     scheduler.join(() => dirtyTag(this[RECOMPUTE_TAG]));
   }
 }

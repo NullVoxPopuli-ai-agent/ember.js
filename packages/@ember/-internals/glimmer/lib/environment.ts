@@ -21,7 +21,7 @@ import toBool from './utils/to-bool';
 
 setGlobalContext({
   scheduleRevalidate() {
-    scheduler.ensureRunLoop();
+    scheduler.scheduleRevalidate();
   },
 
   toBool,
@@ -33,10 +33,12 @@ setGlobalContext({
   setPath: set,
 
   scheduleDestroy(destroyable, destructor) {
+    /** Without a run loop: a microtask. */
     scheduler.schedule('actions', destructor, destroyable);
   },
 
   scheduleDestroyed(finalizeDestructor) {
+    /** Without a run loop: a microtask. */
     scheduler.schedule('destroy', finalizeDestructor);
   },
 

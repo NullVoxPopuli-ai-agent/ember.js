@@ -519,6 +519,7 @@ class EmberRouter extends EmberObject {
       }
 
       updateURL(path: string) {
+        /** Without a run loop: a microtask. */
         scheduler.scheduleOnce('actions', null, () => {
           location.setURL(path);
           router.currentURL = path;
@@ -570,6 +571,7 @@ class EmberRouter extends EmberObject {
 
       routeDidChange(transition: Transition) {
         router.currentRoute = transition.to!;
+        /** Without a run loop: a microtask. */
         scheduler.scheduleOnce('actions', null, () => {
           sendEvent(router, 'routeDidChange', [transition]);
 
@@ -617,6 +619,7 @@ class EmberRouter extends EmberObject {
             location.replaceURL!(url);
             router.currentURL = url;
           };
+          /** Without a run loop: a microtask. */
           scheduler.scheduleOnce('actions', null, doReplaceURL);
         } else {
           this.updateURL(url);
@@ -639,6 +642,7 @@ class EmberRouter extends EmberObject {
             scheduler.cancel(this.#pendingOutletFlush);
             this.#pendingOutletFlush = null;
           }
+          /** Without a run loop: a microtask. */
           scheduler.scheduleOnce('actions', router, router._setOutlets);
           return;
         }
@@ -660,6 +664,7 @@ class EmberRouter extends EmberObject {
         if (this.#pendingOutletFlush !== null) {
           return;
         }
+        /** Without a run loop: `setTimeout`. */
         this.#pendingOutletFlush = scheduler.later(() => {
           this.#pendingOutletFlush = null;
           if (router.isDestroying || router.isDestroyed) {
@@ -1024,6 +1029,7 @@ class EmberRouter extends EmberObject {
       for (let id in instanceMap) {
         let instance: EngineInstance | undefined = instanceMap[id];
         assert('has instance', instance);
+        /** Without a run loop: a plain call. */
         scheduler.run(() => instance.destroy());
       }
     }
@@ -1036,6 +1042,7 @@ class EmberRouter extends EmberObject {
   */
   _activeQPChanged(queryParameterName: string, newValue: unknown) {
     this._queuedQPChanges[queryParameterName] = newValue;
+    /** Without a run loop: a microtask. */
     scheduler.scheduleOnce('actions', this, this._fireQueryParamTransition);
   }
 

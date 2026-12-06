@@ -1054,6 +1054,7 @@ class Route<Model = unknown> extends RouteBase {
 
     // `_setOutlets` itself is the single `shouldRender` gate (it returns
     // early when the app was booted with `shouldRender: false`).
+    /** Without a run loop: a microtask. */
     scheduler.scheduleOnce('actions', this._router, this._router._setOutlets);
 
     // Setup can cause changes to QPs which need to be propogated immediately in
@@ -1561,6 +1562,7 @@ class Route<Model = unknown> extends RouteBase {
   */
   teardownViews() {
     if (this._router) {
+      /** Without a run loop: a microtask. */
       scheduler.scheduleOnce('actions', this._router, this._router._setOutlets);
     }
   }

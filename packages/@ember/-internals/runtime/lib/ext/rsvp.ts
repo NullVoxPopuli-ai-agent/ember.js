@@ -3,6 +3,9 @@ import { scheduler } from '@ember/-internals/scheduling/scheduler';
 import { getDispatchOverride } from '@ember/-internals/error-handling';
 import { assert } from '@ember/debug';
 
+/**
+ * Only the classic scheduler uses RSVP.
+ */
 RSVP.configure('async', (callback: (promise: unknown) => void, promise: unknown) => {
   scheduler.schedule('actions', callback, promise);
 });

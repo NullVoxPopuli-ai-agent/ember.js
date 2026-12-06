@@ -519,7 +519,7 @@ class EmberRouter extends EmberObject {
       }
 
       updateURL(path: string) {
-        scheduler.taskOnce(null, () => {
+        scheduler.scheduleOnce('actions', null, () => {
           location.setURL(path);
           router.currentURL = path;
         });
@@ -570,7 +570,7 @@ class EmberRouter extends EmberObject {
 
       routeDidChange(transition: Transition) {
         router.currentRoute = transition.to!;
-        scheduler.taskOnce(null, () => {
+        scheduler.scheduleOnce('actions', null, () => {
           sendEvent(router, 'routeDidChange', [transition]);
 
           if (DEBUG) {
@@ -617,7 +617,7 @@ class EmberRouter extends EmberObject {
             location.replaceURL!(url);
             router.currentURL = url;
           };
-          scheduler.taskOnce(null, doReplaceURL);
+          scheduler.scheduleOnce('actions', null, doReplaceURL);
         } else {
           this.updateURL(url);
         }
@@ -639,7 +639,7 @@ class EmberRouter extends EmberObject {
             scheduler.cancel(this.#pendingOutletFlush);
             this.#pendingOutletFlush = null;
           }
-          scheduler.taskOnce(router, router._setOutlets);
+          scheduler.scheduleOnce('actions', router, router._setOutlets);
           return;
         }
 
@@ -1024,7 +1024,7 @@ class EmberRouter extends EmberObject {
       for (let id in instanceMap) {
         let instance: EngineInstance | undefined = instanceMap[id];
         assert('has instance', instance);
-        scheduler.newBatch(() => instance.destroy());
+        scheduler.run(() => instance.destroy());
       }
     }
   }
@@ -1036,7 +1036,7 @@ class EmberRouter extends EmberObject {
   */
   _activeQPChanged(queryParameterName: string, newValue: unknown) {
     this._queuedQPChanges[queryParameterName] = newValue;
-    scheduler.taskOnce(this, this._fireQueryParamTransition);
+    scheduler.scheduleOnce('actions', this, this._fireQueryParamTransition);
   }
 
   // The queryParameterName is QueryParam['urlKey']

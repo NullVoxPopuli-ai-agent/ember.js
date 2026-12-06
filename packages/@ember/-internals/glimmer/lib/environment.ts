@@ -21,7 +21,7 @@ import toBool from './utils/to-bool';
 
 setGlobalContext({
   scheduleRevalidate() {
-    scheduler.ensureBatch();
+    scheduler.ensureRunLoop();
   },
 
   toBool,
@@ -33,11 +33,11 @@ setGlobalContext({
   setPath: set,
 
   scheduleDestroy(destroyable, destructor) {
-    scheduler.task(destructor, destroyable);
+    scheduler.schedule('actions', destructor, destroyable);
   },
 
   scheduleDestroyed(finalizeDestructor) {
-    scheduler.destroy(finalizeDestructor);
+    scheduler.schedule('destroy', finalizeDestructor);
   },
 
   warnIfStyleNotTrusted(value: unknown) {

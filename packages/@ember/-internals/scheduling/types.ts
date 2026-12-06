@@ -9,89 +9,65 @@ export interface ScheduledWork {
 }
 
 /**
+ * The queues of the classic run loop, flushed in this order.
+ * `rsvpErrors` re-throws unhandled RSVP rejections
+ * after everything else in the run loop.
+ */
+export type Queue = 'actions' | 'routerTransitions' | 'render' | 'destroy' | 'rsvpErrors';
+
+export type RunLoopEvent = 'begin' | 'end';
+
+/**
  * How Ember's own code schedules work.
  *
  * The framework schedules through this interface only,
- * never through backburner or `@ember/runloop`.
- * A different scheduler (RFC 957) can then replace the classic one
- * in one place, with no change at the call sites.
+ * never through backburner or `@ember/runloop`,
+ * so a different scheduler (RFC 957) can replace the classic one
+ * in `scheduler.ts`, with no change at the call sites.
  *
- * A batch is a unit of synchronous work.
- * Work scheduled during a batch runs before the batch ends,
- * in this order: tasks, router transitions, render, destroy, after-batch.
+ * The names and the behavior are those of the classic run loop.
+ * A scheduler without a run loop does not have that behavior:
+ * it does not promise queue order or a flush when `run` returns.
  */
 export interface FrameworkScheduler {
   /**
-   * Runs `fn` in the current batch.
-   * If no batch is open, `fn` runs in a new batch.
+   * Runs `fn` in the current run loop, or in a new one if none is open.
    */
-  batch<T>(fn: () => T): T;
+  join<T>(fn: () => T): T;
 
   /**
-   * Runs `fn` in a new batch, also when a batch is open.
+   * Runs `fn` in a new run loop, also when one is open.
    */
-  newBatch<T>(fn: () => T): T;
+  run<T>(fn: () => T): T;
+
+  hasRunLoop(): boolean;
 
   /**
-   * True while a batch is open.
+   * Opens a run loop if none is open.
+   * It ends after the current synchronous work.
    */
-  inBatch(): boolean;
+  ensureRunLoop(): void;
+
+  schedule(queue: Queue, fn: () => void): void;
+  schedule<A>(queue: Queue, fn: (arg: A) => void, arg: A): void;
 
   /**
-   * Opens a batch if none is open.
-   * The batch ends after the current synchronous work.
-   */
-  ensureBatch(): void;
-
-  task(fn: () => void): void;
-  task<A>(fn: (arg: A) => void, arg: A): void;
-
-  /**
-   * Schedules a task once per batch for each target and method.
+   * Schedules once per run loop for each target and method.
    * The last arguments win.
    */
-  taskOnce<T, A extends unknown[]>(
+  scheduleOnce<T, A extends unknown[]>(
+    queue: Queue,
     target: T,
     method: (this: T, ...args: A) => void,
     ...args: A
   ): ScheduledWork;
 
-  /**
-   * Like `taskOnce`, but after all tasks.
-   * A route transition that settles in a task can still cancel it.
-   */
-  transitionOnce<T, A extends unknown[]>(
-    target: T,
-    method: (this: T, ...args: A) => void,
-    ...args: A
-  ): ScheduledWork;
-
-  /**
-   * Schedules a render once per batch for each target and method.
-   */
-  render<T>(target: T, method: (this: T) => void): void;
-
-  destroy(fn: () => void): void;
-  destroy<A>(fn: (arg: A) => void, arg: A): void;
-
-  /**
-   * Runs `fn` last in the batch, after destroy.
-   */
-  afterBatch(fn: () => void): void;
-
-  /**
-   * Runs `fn` in a new batch, in a later task.
-   */
   next(fn: () => void): ScheduledWork;
 
-  /**
-   * Runs `fn` in a new batch after `wait` milliseconds.
-   */
   later(fn: () => void, wait: number): ScheduledWork;
 
   cancel(work: ScheduledWork | null | undefined): boolean;
 
-  onBatchStart(fn: () => void): void;
-  onBatchEnd(fn: () => void): void;
-  offBatchEnd(fn: () => void): void;
+  on(event: RunLoopEvent, fn: () => void): void;
+  off(event: RunLoopEvent, fn: () => void): void;
 }

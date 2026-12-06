@@ -26,9 +26,9 @@ const InternalContainerProxyMixin = InternalMixin.create({
     let container = this.__container__;
 
     if (container) {
-      scheduler.batch(() => {
+      scheduler.join(() => {
         container.destroy();
-        scheduler.destroy(() => container.finalizeDestroy());
+        scheduler.schedule('destroy', () => container.finalizeDestroy());
       });
     }
 

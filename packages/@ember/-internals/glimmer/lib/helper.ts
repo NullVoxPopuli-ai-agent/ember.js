@@ -184,7 +184,7 @@ class Helper<S = unknown> extends FrameworkObject {
     @since 1.13.0
   */
   recompute() {
-    scheduler.batch(() => dirtyTag(this[RECOMPUTE_TAG]));
+    scheduler.join(() => dirtyTag(this[RECOMPUTE_TAG]));
   }
 }
 
@@ -217,7 +217,7 @@ class PlainHelper {
   }
 
   recompute() {
-    scheduler.batch(() => dirtyTag(this[RECOMPUTE_TAG]));
+    scheduler.join(() => dirtyTag(this[RECOMPUTE_TAG]));
   }
 }
 

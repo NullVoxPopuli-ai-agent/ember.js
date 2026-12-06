@@ -379,7 +379,7 @@ export class RendererState {
   }
 
   scheduleRevalidate(): void {
-    scheduler.render(this, this.revalidate);
+    scheduler.scheduleOnce('render', this, this.revalidate);
   }
 
   /**
@@ -564,15 +564,15 @@ function loopEnd() {
         throw new Error('infinite rendering invalidation detected');
       }
       loops++;
-      return scheduler.batch(NO_OP);
+      return scheduler.join(NO_OP);
     }
   }
   loops = 0;
   resolveRenderPromise();
 }
 
-scheduler.onBatchStart(loopBegin);
-scheduler.onBatchEnd(loopEnd);
+scheduler.on('begin', loopBegin);
+scheduler.on('end', loopEnd);
 
 interface RenderSettledDeferred {
   promise: Promise<void>;
@@ -597,8 +597,8 @@ export function renderSettled() {
      * Only the `end` event of a run loop resolves the promise.
      * With no run loop open, start one.
      */
-    if (!scheduler.inBatch()) {
-      scheduler.task(NO_OP);
+    if (!scheduler.hasRunLoop()) {
+      scheduler.schedule('actions', NO_OP);
     }
   }
 
@@ -610,7 +610,7 @@ function resolveRenderPromise() {
     let resolve = renderSettledDeferred.resolve;
     renderSettledDeferred = null;
 
-    scheduler.batch(resolve);
+    scheduler.join(resolve);
   }
 }
 

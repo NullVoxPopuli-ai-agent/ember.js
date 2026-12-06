@@ -1054,7 +1054,7 @@ class Route<Model = unknown> extends RouteBase {
 
     // `_setOutlets` itself is the single `shouldRender` gate (it returns
     // early when the app was booted with `shouldRender: false`).
-    scheduler.taskOnce(this._router, this._router._setOutlets);
+    scheduler.scheduleOnce('actions', this._router, this._router._setOutlets);
 
     // Setup can cause changes to QPs which need to be propogated immediately in
     // some situations. Eventually, we should work on making these async somehow.
@@ -1561,7 +1561,7 @@ class Route<Model = unknown> extends RouteBase {
   */
   teardownViews() {
     if (this._router) {
-      scheduler.taskOnce(this._router, this._router._setOutlets);
+      scheduler.scheduleOnce('actions', this._router, this._router._setOutlets);
     }
   }
 

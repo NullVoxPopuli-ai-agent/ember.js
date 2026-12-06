@@ -4,11 +4,11 @@ import { getDispatchOverride } from '@ember/-internals/error-handling';
 import { assert } from '@ember/debug';
 
 RSVP.configure('async', (callback: (promise: unknown) => void, promise: unknown) => {
-  scheduler.task(callback, promise);
+  scheduler.schedule('actions', callback, promise);
 });
 
 RSVP.configure('after', (cb: () => void) => {
-  scheduler.afterBatch(cb);
+  scheduler.schedule('rsvpErrors', cb);
 });
 
 RSVP.on('error', onerrorDefault);

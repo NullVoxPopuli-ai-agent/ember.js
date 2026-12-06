@@ -486,10 +486,10 @@ export default class DataAdapter<T> extends EmberObject {
           this.recordsWatchers.forEach((watcher) => watcher.revalidate());
         };
 
-        scheduler.onBatchEnd(this.flushWatchers);
+        scheduler.on('end', this.flushWatchers);
       }
     } else if (this.typeWatchers.size === 0 && this.recordsWatchers.size === 0) {
-      scheduler.offBatchEnd(this.flushWatchers);
+      scheduler.off('end', this.flushWatchers);
       this.flushWatchers = null;
     }
   }
@@ -508,7 +508,7 @@ export default class DataAdapter<T> extends EmberObject {
     this.releaseMethods.forEach((fn) => fn());
 
     if (this.flushWatchers) {
-      scheduler.offBatchEnd(this.flushWatchers);
+      scheduler.off('end', this.flushWatchers);
     }
   }
 

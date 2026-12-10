@@ -7,7 +7,8 @@ import {
 } from '@glimmer/destroyable';
 import { track } from '@glimmer/validator/lib/tracking';
 import { validateTag, valueForTag } from '@glimmer/validator/lib/validators';
-import { _backburner } from '@ember/runloop';
+import type { RendererRoot } from '@ember/-internals/glimmer/lib/base-renderer';
+import { BaseRenderer } from '@ember/-internals/glimmer/lib/base-renderer';
 
 import type { BlockFn, OutletSink, Template, Thunk } from './core';
 import type { Named } from './managers';
@@ -19,7 +20,7 @@ import { instantiate } from './invoke';
 export interface RenderResult {
   /**
    * Re-render now, if anything this render depends on has changed.
-   * (This also happens automatically at the end of every runloop.)
+   * (This also happens automatically on every render tick.)
    */
   rerender(): void;
   destroy(): void;
@@ -31,9 +32,24 @@ interface RootOptions {
   outlets?: OutletSink | undefined;
 }
 
+const RENDERERS = new WeakMap<object, BaseRenderer>();
+
 /**
- * Runs `build` in a new render tree, and keeps it up to date (at the end of
- * every runloop) until the result is destroyed.
+ * One renderer per owner. Compiled roots join it, so they render on the
+ * same scheduler tick as the VM roots.
+ */
+export function rendererFor(owner: object): BaseRenderer {
+  let renderer = RENDERERS.get(owner);
+  if (!renderer) {
+    renderer = BaseRenderer.strict(owner, document, { isInteractive: true, hasDOM: true });
+    RENDERERS.set(owner, renderer);
+  }
+  return renderer;
+}
+
+/**
+ * Runs `build` in a new render tree, and keeps it up to date (on every
+ * render tick) until the result is destroyed.
  */
 function startRoot(
   owner: object,
@@ -51,7 +67,7 @@ function startRoot(
   let destroyed = false;
 
   // Everything read while rendering (including by modifiers, which run in
-  // `flush`) decides whether the next runloop needs to re-render.
+  // `flush`) decides whether the next tick needs to re-render.
   let pass = (fn: () => void) => {
     tag = track(() => {
       fn();
@@ -74,19 +90,38 @@ function startRoot(
     });
   };
 
-  // Same hook the VM renderer uses to revalidate.
-  _backburner.on('end', rerender);
+  /**
+   * The renderer renders its roots on each tick,
+   * and drops a root when the root is destroyed.
+   */
+  let rendererRoot: RendererRoot = {
+    type: 'compiled',
+    result: undefined,
+    get destroyed() {
+      return destroyed;
+    },
+    render: rerender,
+    destroy() {
+      result.destroy();
+    },
+    isFor: () => false,
+  };
 
   result = {
     rerender,
     destroy() {
       if (destroyed) return;
       destroyed = true;
-      _backburner.off('end', rerender);
+      destroy(rendererRoot);
       cleanup();
       if (!isDestroying(result)) destroy(result);
     },
   };
+
+  registerDestructor(rendererRoot, () => {
+    result.destroy();
+  });
+  rendererFor(owner).state.renderRoot(rendererRoot);
 
   // The result is a destroyable too: associating it with an owner (like a
   // component instance) tears the tree down in the same pass as the owner.

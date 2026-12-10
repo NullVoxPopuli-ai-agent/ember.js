@@ -15,7 +15,6 @@ import { CURRIED_COMPONENT } from '@glimmer/constants/lib/curried';
 import { curry, isCurriedValue } from '@glimmer/runtime/lib/curried-value';
 import { trackedArray } from '@glimmer/validator/lib/collections/array';
 import { untrack } from '@glimmer/validator/lib/tracking';
-import { BaseRenderer } from '@ember/-internals/glimmer/lib/base-renderer';
 import { precompileTemplate } from '@ember/template-compilation';
 import templateOnly from '@ember/component/template-only';
 
@@ -26,18 +25,8 @@ import {
 } from './core';
 import { setVMFallback } from './invoke';
 import { capture } from './managers';
-import { attach, renderBlock, renderTemplate } from './render';
+import { attach, renderBlock, renderTemplate, rendererFor } from './render';
 
-const RENDERERS = new WeakMap<object, BaseRenderer>();
-
-function rendererFor(owner: object): BaseRenderer {
-  let renderer = RENDERERS.get(owner);
-  if (!renderer) {
-    renderer = BaseRenderer.strict(owner, document, { isInteractive: true, hasDOM: true });
-    RENDERERS.set(owner, renderer);
-  }
-  return renderer;
-}
 
 /**
  * `{{applyAttrs @attrs}}`: applies the attributes and modifiers of a

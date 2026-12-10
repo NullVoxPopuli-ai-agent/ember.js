@@ -10,6 +10,7 @@ import * as emberHelper from '@ember/helper';
 import * as emberModifier from '@ember/modifier';
 import { htmlSafe } from '@ember/template';
 import { template as vmTemplate } from '@ember/template-compiler/runtime';
+import { renderSettled } from '@ember/renderer';
 import { run } from '@ember/runloop';
 import { renderComponent as renderWithVM } from '@ember/renderer';
 import * as vm from '@glimmer/dom/vm';
@@ -78,8 +79,9 @@ function html(): string {
   return fixture().innerHTML.replace(/<!---->/gu, '');
 }
 
-function change(fn: () => void) {
+async function change(fn: () => void) {
   run(fn);
+  await renderSettled();
 }
 
 function settled() {
@@ -128,16 +130,16 @@ module('@glimmer/dom | codegen', (hooks) => {
     assert.strictEqual(html(), '<p class="a">hello &amp; <b>bye</b></p>!');
   });
 
-  test('dynamic text updates', (assert) => {
+  test('dynamic text updates', async (assert) => {
     let state = new State();
     render(compile(`<p>Hello {{state.name}}!</p>`, { state }));
     assert.strictEqual(html(), '<p>Hello world!</p>');
 
-    change(() => (state.name = 'Ember'));
+    await change(() => (state.name = 'Ember'));
     assert.strictEqual(html(), '<p>Hello Ember!</p>');
   });
 
-  test('args', (assert) => {
+  test('args', async (assert) => {
     let state = new State();
     render(compile(`{{@name}}`), {
       get name() {
@@ -146,11 +148,11 @@ module('@glimmer/dom | codegen', (hooks) => {
     });
     assert.strictEqual(html(), 'world');
 
-    change(() => (state.name = 'args'));
+    await change(() => (state.name = 'args'));
     assert.strictEqual(html(), 'args');
   });
 
-  test('attributes', (assert) => {
+  test('attributes', async (assert) => {
     let state = new State();
     render(
       compile(
@@ -163,7 +165,7 @@ module('@glimmer/dom | codegen', (hooks) => {
       '<div class="static shown" title="world" data-count="0 items"></div>'
     );
 
-    change(() => {
+    await change(() => {
       state.show = false;
       state.count = 2;
       state.name = 'x';
@@ -172,24 +174,24 @@ module('@glimmer/dom | codegen', (hooks) => {
     assert.strictEqual(html(), '<div class="static " title="x" data-count="2 items"></div>');
   });
 
-  test('if / else', (assert) => {
+  test('if / else', async (assert) => {
     let state = new State();
     render(
       compile(`{{#if state.show}}<b>yes {{state.name}}</b>{{else}}<i>no</i>{{/if}}`, { state })
     );
     assert.strictEqual(html(), '<b>yes world</b>');
 
-    change(() => (state.name = 'there'));
+    await change(() => (state.name = 'there'));
     assert.strictEqual(html(), '<b>yes there</b>');
 
-    change(() => (state.show = false));
+    await change(() => (state.show = false));
     assert.strictEqual(html(), '<i>no</i>');
 
-    change(() => (state.show = true));
+    await change(() => (state.show = true));
     assert.strictEqual(html(), '<b>yes there</b>');
   });
 
-  test('each: keyed updates, moves, and else', (assert) => {
+  test('each: keyed updates, moves, and else', async (assert) => {
     let a = { id: 'a', label: 'A' };
     let b = { id: 'b', label: 'B' };
     let c = { id: 'c', label: 'C' };
@@ -205,7 +207,7 @@ module('@glimmer/dom | codegen', (hooks) => {
 
     let firstLi = fixture().querySelector('li');
 
-    change(() => list.reverse());
+    await change(() => list.reverse());
     assert.strictEqual(html(), '<ul><li>0:C</li><li>1:B</li><li>2:A</li></ul>');
     assert.strictEqual(
       fixture().querySelectorAll('li')[2],
@@ -213,17 +215,17 @@ module('@glimmer/dom | codegen', (hooks) => {
       'the DOM for "A" was moved, not re-created'
     );
 
-    change(() => list.splice(1, 1));
+    await change(() => list.splice(1, 1));
     assert.strictEqual(html(), '<ul><li>0:C</li><li>1:A</li></ul>');
 
-    change(() => list.push({ id: 'd', label: 'D' }));
+    await change(() => list.push({ id: 'd', label: 'D' }));
     assert.strictEqual(html(), '<ul><li>0:C</li><li>1:A</li><li>2:D</li></ul>');
 
-    change(() => list.splice(0, list.length));
+    await change(() => list.splice(0, list.length));
     assert.strictEqual(html(), '<ul><li>empty</li></ul>');
   });
 
-  test('template-only components: args, yield, block params, named blocks', (assert) => {
+  test('template-only components: args, yield, block params, named blocks', async (assert) => {
     let Card = compile(
       `<section ...attributes><h1>{{yield to="title"}}</h1>{{#if (has-block "body")}}{{yield @count to="body"}}{{else}}no body{{/if}}</section>`
     );
@@ -237,7 +239,7 @@ module('@glimmer/dom | codegen', (hooks) => {
     );
     assert.strictEqual(html(), '<section class="card"><h1>Hi world</h1>count: 0</section>');
 
-    change(() => {
+    await change(() => {
       state.count = 5;
       state.name = 'you';
     });
@@ -250,7 +252,7 @@ module('@glimmer/dom | codegen', (hooks) => {
     assert.strictEqual(html(), '<div class="inner outer" title="outer" data-x="after"></div>');
   });
 
-  test('glimmer components with tracked state, on, and fn', (assert) => {
+  test('glimmer components with tracked state, on, and fn', async (assert) => {
     class Counter extends Component<{ Args: { step: number } }> {
       @tracked count = 0;
       increment = (by: number) => (this.count += by);
@@ -264,7 +266,7 @@ module('@glimmer/dom | codegen', (hooks) => {
     assert.strictEqual(html(), '<button>0</button>');
 
     let button = fixture().querySelector('button');
-    change(() => button?.click());
+    await change(() => button?.click());
     assert.strictEqual(html(), '<button>2</button>');
   });
 
@@ -281,7 +283,7 @@ module('@glimmer/dom | codegen', (hooks) => {
     render(compile(`{{#if state.show}}<Child />{{/if}}`, { Child, state }));
     assert.strictEqual(html(), '<span>child</span>');
 
-    change(() => (state.show = false));
+    await change(() => (state.show = false));
     assert.strictEqual(html(), '');
 
     // destruction is scheduled
@@ -289,7 +291,7 @@ module('@glimmer/dom | codegen', (hooks) => {
     assert.strictEqual(destroyed, 1);
   });
 
-  test('helpers: functions, built-ins, and inline keywords', (assert) => {
+  test('helpers: functions, built-ins, and inline keywords', async (assert) => {
     let shout = (text: string, { suffix }: { suffix?: string } = {}) =>
       `${text.toUpperCase()}${suffix ?? ''}`;
     let state = new State();
@@ -302,7 +304,7 @@ module('@glimmer/dom | codegen', (hooks) => {
     );
     assert.strictEqual(html(), 'WORLD! a0 zero 2 yes fallback false');
 
-    change(() => (state.count = 3));
+    await change(() => (state.count = 3));
     assert.strictEqual(html(), 'WORLD! a3 more 2 yes fallback false');
   });
 
@@ -325,7 +327,7 @@ module('@glimmer/dom | codegen', (hooks) => {
     assert.strictEqual(html(), '[hello]');
   });
 
-  test('a function for an event property is set as the property', (assert) => {
+  test('a function for an event property is set as the property', async (assert) => {
     let calls: string[] = [];
     let state = new State();
     let handler = () => calls.push('clicked');
@@ -340,7 +342,7 @@ module('@glimmer/dom | codegen', (hooks) => {
     button.click();
     assert.deepEqual(calls, ['clicked']);
 
-    change(() => (state.show = false));
+    await change(() => (state.show = false));
     assert.strictEqual(button.onclick, null);
   });
 
@@ -368,10 +370,10 @@ module('@glimmer/dom | codegen', (hooks) => {
     render(compile(`{{#if state.show}}<p {{track state.count}}></p>{{/if}}`, { track, state }));
     assert.deepEqual(events, ['install P 0']);
 
-    change(() => (state.count = 1));
+    await change(() => (state.count = 1));
     assert.deepEqual(events, ['install P 0', 'update 1']);
 
-    change(() => (state.show = false));
+    await change(() => (state.show = false));
     await settled();
     assert.deepEqual(events, ['install P 0', 'update 1', 'destroy']);
   });
@@ -387,7 +389,7 @@ module('@glimmer/dom | codegen', (hooks) => {
     assert.strictEqual(html(), 'xyz|a=1;b=2;|<i>raw</i>|<b>safe</b>');
   });
 
-  test('dynamic content can switch between text and components', (assert) => {
+  test('dynamic content can switch between text and components', async (assert) => {
     let Bold = compile(`<b>bold</b>`);
     let state = new State();
     let value = {
@@ -399,14 +401,14 @@ module('@glimmer/dom | codegen', (hooks) => {
     render(compile(`[{{value.current}}]`, { value }));
     assert.strictEqual(html(), '[<b>bold</b>]');
 
-    change(() => (state.show = false));
+    await change(() => (state.show = false));
     assert.strictEqual(html(), '[plain]');
 
-    change(() => (state.show = true));
+    await change(() => (state.show = true));
     assert.strictEqual(html(), '[<b>bold</b>]');
   });
 
-  test('components without a compiled template are rendered by the VM', (assert) => {
+  test('components without a compiled template are rendered by the VM', async (assert) => {
     let VM = vmTemplate(`<p>vm: {{@name}}</p>`);
     let state = new State();
 
@@ -416,7 +418,7 @@ module('@glimmer/dom | codegen', (hooks) => {
       '<glimmer-island style="display: contents;"><p>vm: world</p></glimmer-island>'
     );
 
-    change(() => (state.name = 'reactive'));
+    await change(() => (state.name = 'reactive'));
     assert.strictEqual(
       html(),
       '<glimmer-island style="display: contents;"><p>vm: reactive</p></glimmer-island>'
@@ -432,7 +434,7 @@ module('@glimmer/dom | codegen', (hooks) => {
     assert.strictEqual(html(), '<h1 class="greeting">hello</h1>bare');
   });
 
-  test('the VM can render compiled components (vmInterop)', (assert) => {
+  test('the VM can render compiled components (vmInterop)', async (assert) => {
     let state = new State();
     let Greeting = compile(`<p>hello {{@name}}</p>`, {}, { vmInterop: true });
 
@@ -453,7 +455,7 @@ module('@glimmer/dom | codegen', (hooks) => {
     });
     assert.strictEqual(fixture().textContent, 'hello world0');
 
-    change(() => {
+    await change(() => {
       state.name = 'VM';
       state.count = 2;
     });
@@ -462,7 +464,7 @@ module('@glimmer/dom | codegen', (hooks) => {
     run(() => vmResult?.destroy());
   });
 
-  test('VM-only components get attributes, named args, and blocks', (assert) => {
+  test('VM-only components get attributes, named args, and blocks', async (assert) => {
     let Wrapper = vmTemplate(`<section ...attributes>{{@title}}: {{yield "from VM"}}</section>`);
     let state = new State();
 
@@ -477,7 +479,7 @@ module('@glimmer/dom | codegen', (hooks) => {
     assert.true(section?.hasAttribute('data-test'));
     assert.strictEqual(section?.textContent, 'world: from VM + 0');
 
-    change(() => {
+    await change(() => {
       state.name = 'there';
       state.count = 1;
     });

@@ -433,6 +433,35 @@ moduleFor(
       runDestroy(owner);
     }
 
+    ['@test an engine that borrows the host instance does not destroy it'](assert) {
+      let host = buildOwner();
+      let engine = buildOwner({ ownerType: 'engine' });
+
+      class Session {
+        constructor() {
+          registerDestructor(this, () => assert.step('session destroyed'));
+        }
+      }
+
+      overrideService(engine, Session, {
+        __proto__: Session,
+        create: () => service(host, Session),
+      });
+
+      let shared = service(host, Session);
+
+      assert.strictEqual(service(engine, Session), shared);
+
+      runDestroy(engine);
+
+      assert.verifySteps([], 'the host still owns the session');
+      assert.strictEqual(service(host, Session), shared);
+
+      runDestroy(host);
+
+      assert.verifySteps(['session destroyed']);
+    }
+
     ['@test any key can override a factory key'](assert) {
       let owner = buildOwner();
 

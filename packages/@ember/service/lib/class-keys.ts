@@ -264,7 +264,14 @@ export function lookup<K extends Key>(context: Context, key: K): Instance<K> {
   let impl = BINDINGS.get(owner)?.get(key) ?? key;
   let instance = instantiate(key, impl, owner);
 
-  associateDestroyableChild(owner, instance);
+  /**
+    A factory can return an instance of another owner, such as an engine
+    that shares a service of its host. That owner destroys it.
+  */
+  if (getOwner(instance) === owner) {
+    associateDestroyableChild(owner, instance);
+  }
+
   instances.set(key, instance);
 
   return instance as Instance<K>;

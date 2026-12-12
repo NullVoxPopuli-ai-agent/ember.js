@@ -294,6 +294,21 @@ export function lookup<K extends Key>(context: Context, key: K): Instance<K> {
   ```
 
   If `key` is a class, `impl` must be `key` or inherit from it.
+  A factory object inherits from a class through `__proto__`.
+  For example, an engine can use the session of its host:
+
+  ```js
+  import { overrideService, service } from '@ember/service';
+  import { Session } from 'my-app/session';
+
+  overrideService(engineInstance, Session, {
+    __proto__: Session,
+    create: () => service(hostInstance, Session),
+  });
+  ```
+
+  The host still owns that session,
+  so destroying the engine does not destroy it.
 
   @method overrideService
   @static

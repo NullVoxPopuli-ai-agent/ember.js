@@ -113,6 +113,22 @@ export interface RendererRoot {
   isFor(possibleRoot: unknown): boolean;
 }
 
+/**
+ * In production, a first render that threw runs again on the next render pass.
+ * By then, the nodes of a replaced render are removed
+ * (see `replaceLastRender`), so `nextSibling` can be gone.
+ * The new content then goes at the end of the element.
+ */
+function firstRenderCursor(cursor: Cursor): Cursor {
+  let { element, nextSibling } = cursor;
+
+  if (nextSibling !== null && nextSibling.parentNode !== element) {
+    return { element, nextSibling: null };
+  }
+
+  return cursor;
+}
+
 export class ComponentRootState implements RendererRoot {
   readonly type = 'component';
 
@@ -134,7 +150,7 @@ export class ComponentRootState implements RendererRoot {
       if (result === undefined) {
         let iterator = glimmerRenderComponent(
           state.context,
-          state.builder(state.env, options.into),
+          state.builder(state.env, firstRenderCursor(options.into)),
           state.owner,
           definition,
           options.args

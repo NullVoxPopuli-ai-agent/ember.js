@@ -28,6 +28,7 @@ import { cached, tracked } from '@glimmer/tracking';
 import Service, { service } from '@ember/service';
 import type Owner from '@ember/owner';
 import { ENV } from '@ember/-internals/environment';
+import { DEBUG } from '@glimmer/env';
 import { captureRenderTree } from '@ember/debug';
 import type { CapturedRenderNode } from '@glimmer/interfaces';
 
@@ -552,6 +553,62 @@ moduleFor(
       await renderSettled();
 
       assert.false(renderers.includes(renderer), 'renderer of the failed root is deregistered');
+
+      destroy(this);
+      await renderSettled();
+    }
+
+    async '@test a first render that threw renders again after the content it replaced is removed'(
+      assert: QUnit['assert']
+    ) {
+      class State {
+        @tracked show = true;
+      }
+
+      let state = new State();
+      let shouldThrow = true;
+
+      class _Flaky extends GlimmerComponent {
+        constructor(owner: Owner, args: object) {
+          super(owner, args);
+
+          if (shouldThrow) {
+            throw new Error('boom');
+          }
+        }
+      }
+
+      let Flaky = setComponentTemplate(precompileTemplate('flaky'), _Flaky);
+      let Old = setComponentTemplate(precompileTemplate('old'), templateOnly());
+      let Root = setComponentTemplate(
+        precompileTemplate('{{#if state.show}}<Flaky />{{/if}}', {
+          strictMode: true,
+          scope: () => ({ state, Flaky }),
+        }),
+        templateOnly()
+      );
+
+      let element = document.createElement('div');
+
+      renderComponent(Old, { owner: this.owner, into: element });
+      assert.throws(() => renderComponent(Root, { owner: this.owner, into: element }), /boom/);
+
+      await renderSettled();
+
+      assert.strictEqual(element.textContent, '', 'the replaced content is removed');
+
+      shouldThrow = false;
+      state.show = false;
+      await renderSettled();
+
+      state.show = true;
+      await renderSettled();
+
+      /**
+       * In development, a root stops rendering after an error.
+       * In production, the root runs its first render again.
+       */
+      assert.strictEqual(element.textContent, DEBUG ? '' : 'flaky');
 
       destroy(this);
       await renderSettled();

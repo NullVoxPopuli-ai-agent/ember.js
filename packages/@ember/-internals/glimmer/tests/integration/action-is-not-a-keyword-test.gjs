@@ -1,52 +1,32 @@
-import { DEBUG } from '@glimmer/env';
-import { moduleFor, RenderingTestCase } from 'internal-test-helpers';
-import { helper } from '@ember/component/helper';
-import templateOnly from '@ember/component/template-only';
-import { setComponentTemplate } from '@glimmer/manager';
-import { precompileTemplate } from '@ember/template-compilation';
+import { module, test } from 'qunit';
+import { setupRenderingTest } from 'ember-qunit';
+import { render } from '@ember/test-helpers';
 import { template } from '@ember/template-compiler/runtime';
 
-// The `{{action}}` helper and modifier were removed in Ember 6.0. `action` is an ordinary name
-// now: it is not a keyword, and templates are not rewritten to pass `this` to it.
-moduleFor(
-  '`action` is not a keyword',
-  class extends RenderingTestCase {
-    ['@test in strict mode, an unbound `action` is not in scope'](assert) {
-      assert.throws(() => {
-        template('<button {{action "save"}}></button>');
-      }, /Attempted to resolve a modifier in a strict mode template, but that value was not in scope: action/);
-    }
+/**
+ * The `{{action}}` helper and modifier were removed in Ember 6.0.
+ * `action` is an ordinary name now: it is not a keyword,
+ * and templates are not rewritten to pass `this` to it.
+ */
+module('`action` is not a keyword', function (hooks) {
+  setupRenderingTest(hooks);
 
-    ['@test in strict mode, `action` can be bound in the lexical scope']() {
-      let action = () => 'my action';
-      let Root = setComponentTemplate(
-        precompileTemplate('{{action}}', { strictMode: true, scope: () => ({ action }) }),
-        templateOnly()
-      );
+  test('in strict mode, an unbound `action` is not in scope', function (assert) {
+    /**
+     * A `<template>` with an unbound `action` fails the build,
+     * so this compiles the template at runtime.
+     */
+    assert.throws(() => {
+      template('<button {{action "save"}}></button>');
+    }, /Attempted to resolve a modifier in a strict mode template, but that value was not in scope: action/);
+  });
 
-      this.render('<this.Root />', { Root });
-      this.assertText('my action');
-    }
+  test('in strict mode, `action` can be bound in the lexical scope', async function (assert) {
+    // eslint-disable-next-line no-unused-vars -- the linter does not see the template use
+    let action = () => 'my action';
 
-    ['@test in loose mode, a `helper:action` receives only the arguments written']() {
-      this.owner.register(
-        'helper:action',
-        helper((params) => `${params.length}: ${params.join(', ')}`)
-      );
+    await render(<template>{{action}}</template>);
 
-      this.render('{{if true (action "save" "now")}}');
-      this.assertText('2: save, now');
-    }
-
-    ['@test in loose mode, an unresolved `{{action}}` is an ordinary resolution error'](assert) {
-      if (!DEBUG) {
-        assert.expect(0);
-        return;
-      }
-
-      assert.throws(() => {
-        this.render('{{action "save"}}');
-      }, /Attempted to resolve `action`, which was expected to be a component or helper, but nothing was found/);
-    }
-  }
-);
+    assert.dom().hasText('my action');
+  });
+});

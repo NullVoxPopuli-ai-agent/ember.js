@@ -1,19 +1,26 @@
-import { moduleFor, RenderingTestCase, strip } from 'internal-test-helpers';
+import { module, test } from 'qunit';
+import { setupRenderingTest } from 'ember-qunit';
+import { render } from '@ember/test-helpers';
 
-moduleFor(
-  '{{-with-dynamic-var}}',
-  class extends RenderingTestCase {
-    ['@test allows setting/getting outletState']() {
-      // this is simply asserting that we can write and read outletState
-      // the actual value being used here is not what is used in real life
-      // feel free to change the value being set and asserted as needed
-      this.render(strip`
-      {{#-with-dynamic-vars outletState="bar"}}
-        {{-get-dynamic-var 'outletState'}}
-      {{/-with-dynamic-vars}}
-    `);
+module('{{-with-dynamic-var}}', function (hooks) {
+  setupRenderingTest(hooks);
 
-      this.assertText('bar');
-    }
-  }
-);
+  test('allows setting/getting outletState', async function (assert) {
+    /**
+     * This only asserts that we can write and read outletState.
+     * The value here is not what is used in real life,
+     * so feel free to change the value being set and asserted.
+     */
+    /* eslint-disable no-undef -- private keywords the linter does not know */
+    await render(
+      <template>
+        {{#-with-dynamic-vars outletState='bar'}}
+          {{-get-dynamic-var 'outletState'}}
+        {{/-with-dynamic-vars}}
+      </template>
+    );
+    /* eslint-enable no-undef */
+
+    assert.dom().hasText('bar');
+  });
+});

@@ -1,86 +1,91 @@
-import { moduleFor, RenderingTestCase } from 'internal-test-helpers';
-
 import Component from '@glimmer/component';
-import { precompileTemplate } from '@ember/template-compilation';
-import { setComponentTemplate } from '@glimmer/manager';
+import { module, test } from 'qunit';
+import { setupRenderingTest } from 'ember-qunit';
+import { click, find, getRootElement, render } from '@ember/test-helpers';
+import { destroy } from '@ember/destroyable';
 
-moduleFor(
-  'EventDispatcher',
-  class extends RenderingTestCase {
-    ['@test case insensitive events'](assert) {
-      let receivedEvent;
+module('EventDispatcher', function (hooks) {
+  setupRenderingTest(hooks);
 
-      this.owner.register(
-        'component:x-bar',
-        setComponentTemplate(
-          precompileTemplate(`<button id="is-done" onclick={{this.clicked}}>my button</button>`),
-          class extends Component {
-            clicked(event) {
-              receivedEvent = event;
-            }
-          }
-        )
-      );
+  test('case insensitive events', async function (assert) {
+    let receivedEvent;
 
-      this.render(`{{x-bar}}`);
+    class XBar extends Component {
+      clicked(event) {
+        receivedEvent = event;
+      }
 
-      this.$('#is-done').trigger('click');
-      assert.ok(receivedEvent, 'change event was triggered');
-      assert.strictEqual(receivedEvent.target, this.$('#is-done')[0]);
+      <template>
+        <button id='is-done' onclick={{this.clicked}}>my button</button>
+      </template>
     }
 
-    ['@test case sensitive events'](assert) {
-      let receivedEvent;
+    await render(<template><XBar /></template>);
 
-      this.owner.register(
-        'component:x-bar',
-        setComponentTemplate(
-          precompileTemplate(`<button id="is-done" onClick={{this.clicked}}>my button</button>`),
-          class extends Component {
-            clicked(event) {
-              receivedEvent = event;
-            }
-          }
-        )
-      );
+    await click('#is-done');
 
-      this.render(`{{x-bar}}`);
+    assert.ok(receivedEvent, 'change event was triggered');
+    assert.strictEqual(receivedEvent.target, find('#is-done'));
+  });
 
-      this.$('#is-done').trigger('click');
-      assert.ok(receivedEvent, 'change event was triggered');
-      assert.strictEqual(receivedEvent.target, this.$('#is-done')[0]);
-    }
-  }
-);
+  test('case sensitive events', async function (assert) {
+    let receivedEvent;
 
-moduleFor(
-  'EventDispatcher#setup',
-  class extends RenderingTestCase {
-    constructor() {
-      super(...arguments);
+    class XBar extends Component {
+      clicked(event) {
+        receivedEvent = event;
+      }
 
-      this.dispatcher = this.owner.lookup('event_dispatcher:main');
+      <template>
+        <button id='is-done' onClick={{this.clicked}}>my button</button>
+      </template>
     }
 
-    getBootOptions() {
-      return {
-        skipEventDispatcher: true,
-      };
-    }
+    await render(<template><XBar /></template>);
 
-    ['@test a rootElement can be specified'](assert) {
-      this.element.innerHTML = '<div id="app"></div>';
-      // this.$().append('<div id="app"></div>');
-      this.dispatcher.setup({ myevent: 'myEvent' }, '#app');
+    await click('#is-done');
 
-      assert.ok(this.$('#app').hasClass('ember-application'), 'custom rootElement was used');
-      assert.equal(this.dispatcher.rootElement, '#app', 'the dispatchers rootElement was updated');
-    }
+    assert.ok(receivedEvent, 'change event was triggered');
+    assert.strictEqual(receivedEvent.target, find('#is-done'));
+  });
+});
 
-    ['@test throws if specified rootElement does not exist'](assert) {
-      assert.throws(() => {
-        this.dispatcher.setup({ myevent: 'myEvent' }, '#app');
-      });
-    }
-  }
-);
+module('EventDispatcher#setup', function (hooks) {
+  setupRenderingTest(hooks);
+
+  let dispatcher;
+  let app;
+
+  /**
+   * The app's own dispatcher is already set up on the test root,
+   * so each test sets up a new one.
+   * Its root element must not be inside the test root, which
+   * already is an Ember application element.
+   */
+  hooks.beforeEach(function () {
+    dispatcher = this.owner.factoryFor('event_dispatcher:main').create();
+  });
+
+  hooks.afterEach(function () {
+    destroy(dispatcher);
+    app?.remove();
+    app = undefined;
+  });
+
+  test('a rootElement can be specified', function (assert) {
+    app = document.createElement('div');
+    app.id = 'app';
+    getRootElement().parentNode.append(app);
+
+    dispatcher.setup({ myevent: 'myEvent' }, '#app');
+
+    assert.dom(app).hasClass('ember-application', 'custom rootElement was used');
+    assert.equal(dispatcher.rootElement, '#app', 'the dispatchers rootElement was updated');
+  });
+
+  test('throws if specified rootElement does not exist', function (assert) {
+    assert.throws(() => {
+      dispatcher.setup({ myevent: 'myEvent' }, '#app');
+    });
+  });
+});

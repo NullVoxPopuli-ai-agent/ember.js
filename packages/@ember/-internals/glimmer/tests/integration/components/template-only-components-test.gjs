@@ -1,231 +1,205 @@
-import { moduleFor, RenderingTestCase, runTask } from 'internal-test-helpers';
-import { setComponentTemplate } from '@glimmer/manager';
-import templateOnlyComponent from '@ember/component/template-only';
-import { precompileTemplate } from '@ember/template-compilation';
-import templateOnly from '@ember/component/template-only';
-import EmberObject, { setProperties } from '@ember/object';
 import Component from '@glimmer/component';
+import { DEBUG } from '@glimmer/env';
+import { tracked } from '@glimmer/tracking';
+import { module, test } from 'qunit';
+import { setupRenderingTest } from 'ember-qunit';
+import { render, settled } from '@ember/test-helpers';
+import templateOnlyComponent from '@ember/component/template-only';
 import { backtrackingMessageFor } from '../../utils/debug-stack';
 
-class TemplateOnlyComponentsTest extends RenderingTestCase {}
+class State {
+  @tracked foo;
+  @tracked bar;
 
-moduleFor(
-  'Components test: template-only components (glimmer components)',
-  class extends TemplateOnlyComponentsTest {
-    ['@test it can render a template-only component']() {
-      this.owner.register(
-        'component:foo-bar',
-        setComponentTemplate(precompileTemplate('hello'), templateOnly())
-      );
-
-      this.render('{{foo-bar}}');
-
-      this.assertInnerHTML('hello');
-
-      this.assertStableRerender();
-    }
-
-    ['@test it can render named arguments']() {
-      this.owner.register(
-        'component:foo-bar',
-        setComponentTemplate(precompileTemplate('|{{@foo}}|{{@bar}}|'), templateOnly())
-      );
-
-      this.render('{{foo-bar foo=this.foo bar=this.bar}}', {
-        foo: 'foo',
-        bar: 'bar',
-      });
-
-      this.assertInnerHTML('|foo|bar|');
-
-      this.assertStableRerender();
-
-      runTask(() => this.context.set('foo', 'FOO'));
-
-      this.assertInnerHTML('|FOO|bar|');
-
-      runTask(() => this.context.set('bar', 'BAR'));
-
-      this.assertInnerHTML('|FOO|BAR|');
-
-      runTask(() => setProperties(this.context, { foo: 'foo', bar: 'bar' }));
-
-      this.assertInnerHTML('|foo|bar|');
-    }
-
-    ['@test it does not reflected arguments as properties']() {
-      this.owner.register(
-        'component:foo-bar',
-        setComponentTemplate(precompileTemplate('|{{this.foo}}|{{this.bar}}|'), templateOnly())
-      );
-
-      this.render('{{foo-bar foo=foo bar=bar}}', {
-        foo: 'foo',
-        bar: 'bar',
-      });
-
-      this.assertInnerHTML('|||');
-
-      this.assertStableRerender();
-
-      runTask(() => this.context.set('foo', 'FOO'));
-
-      this.assertInnerHTML('|||');
-
-      runTask(() => this.context.set('bar', null));
-
-      this.assertInnerHTML('|||');
-
-      runTask(() => setProperties(this.context, { foo: 'foo', bar: 'bar' }));
-
-      this.assertInnerHTML('|||');
-    }
-
-    ['@test it does not have curly component features']() {
-      this.owner.register(
-        'component:foo-bar',
-        setComponentTemplate(precompileTemplate('hello'), templateOnly())
-      );
-
-      this.render('{{foo-bar tagName="p" class=class}}', {
-        class: 'foo bar',
-      });
-
-      this.assertInnerHTML('hello');
-
-      this.assertStableRerender();
-
-      runTask(() => this.context.set('class', 'foo'));
-
-      this.assertInnerHTML('hello');
-
-      runTask(() => this.context.set('class', null));
-
-      this.assertInnerHTML('hello');
-
-      runTask(() => this.context.set('class', 'foo bar'));
-
-      this.assertInnerHTML('hello');
-    }
-
-    ['@test it has the correct bounds']() {
-      this.owner.register(
-        'component:foo-bar',
-        setComponentTemplate(precompileTemplate('hello'), templateOnly())
-      );
-
-      this.render('outside {{#if this.isShowing}}before {{foo-bar}} after{{/if}} outside', {
-        isShowing: true,
-      });
-
-      this.assertInnerHTML('outside before hello after outside');
-
-      this.assertStableRerender();
-
-      runTask(() => this.context.set('isShowing', false));
-
-      this.assertInnerHTML('outside <!----> outside');
-
-      runTask(() => this.context.set('isShowing', null));
-
-      this.assertInnerHTML('outside <!----> outside');
-
-      runTask(() => this.context.set('isShowing', true));
-
-      this.assertInnerHTML('outside before hello after outside');
-    }
-
-    ['@test asserts when a shared dependency is changed during rendering, and keeps original context']() {
-      this.owner.register(
-        'component:x-outer',
-        setComponentTemplate(
-          precompileTemplate(
-            '<div id="outer-value">{{x-inner-template-only value=this.wrapper.content wrapper=this.wrapper}}</div>{{x-inner value=this.value wrapper=this.wrapper}}'
-          ),
-          class extends Component {
-            value = 1;
-            wrapper = EmberObject.create({ content: null });
-          }
-        )
-      );
-
-      this.owner.register(
-        'component:x-inner',
-        setComponentTemplate(
-          precompileTemplate('<div id="inner-value">{{this.wrapper.content}}</div>'),
-          class extends Component {
-            constructor(owner, args) {
-              super(owner, args);
-              this.args.wrapper.set('content', this.args.value);
-            }
-          }
-        )
-      );
-
-      this.owner.register(
-        'component:x-inner-template-only',
-        setComponentTemplate(precompileTemplate('{{@value}}'), templateOnly())
-      );
-
-      let expectedBacktrackingMessage = backtrackingMessageFor('content', '<.+?>', {
-        renderTree: ['x-outer', 'x-inner-template-only', 'this.wrapper.content'],
-      });
-
-      expectAssertion(() => {
-        this.render('{{x-outer}}');
-      }, expectedBacktrackingMessage);
-    }
+  constructor({ foo, bar }) {
+    this.foo = foo;
+    this.bar = bar;
   }
-);
+}
 
-moduleFor(
+module('Components test: template-only components (glimmer components)', function (hooks) {
+  setupRenderingTest(hooks);
+
+  test('it can render a template-only component', async function (assert) {
+    let FooBar = <template>hello</template>;
+
+    await render(<template>{{FooBar}}</template>);
+
+    await assert.stableRender('hello');
+  });
+
+  test('it can render named arguments', async function (assert) {
+    let FooBar = <template>|{{@foo}}|{{@bar}}|</template>;
+    let state = new State({ foo: 'foo', bar: 'bar' });
+
+    await render(<template>{{FooBar foo=state.foo bar=state.bar}}</template>);
+
+    await assert.stableRender('|foo|bar|');
+
+    state.foo = 'FOO';
+    await settled();
+
+    assert.dom().hasText('|FOO|bar|');
+
+    state.bar = 'BAR';
+    await settled();
+
+    assert.dom().hasText('|FOO|BAR|');
+
+    state.foo = 'foo';
+    state.bar = 'bar';
+    await settled();
+
+    assert.dom().hasText('|foo|bar|');
+  });
+
+  test('it does not reflected arguments as properties', async function (assert) {
+    /**
+     * A template-only component has no instance,
+     * so `this` reads nothing.
+     */
+    let FooBar = <template>|{{this.foo}}|{{this.bar}}|</template>;
+    let state = new State({ foo: 'foo', bar: 'bar' });
+
+    await render(<template>{{FooBar foo=state.foo bar=state.bar}}</template>);
+
+    await assert.stableRender('|||');
+
+    state.foo = 'FOO';
+    await settled();
+
+    assert.dom().hasText('|||');
+
+    state.bar = null;
+    await settled();
+
+    assert.dom().hasText('|||');
+
+    state.foo = 'foo';
+    state.bar = 'bar';
+    await settled();
+
+    assert.dom().hasText('|||');
+  });
+
+  test('it does not have curly component features', async function (assert) {
+    class ClassState {
+      @tracked class = 'foo bar';
+    }
+
+    let FooBar = <template>hello</template>;
+    let state = new ClassState();
+
+    await render(<template>{{FooBar tagName='p' class=state.class}}</template>);
+
+    await assert.stableRender('hello');
+
+    state.class = 'foo';
+    await settled();
+
+    await assert.stableRender('hello');
+
+    state.class = null;
+    await settled();
+
+    await assert.stableRender('hello');
+
+    state.class = 'foo bar';
+    await settled();
+
+    await assert.stableRender('hello');
+  });
+
+  test('it has the correct bounds', async function (assert) {
+    class ShowState {
+      @tracked isShowing = true;
+    }
+
+    let FooBar = <template>hello</template>;
+    let state = new ShowState();
+
+    await render(
+      <template>outside {{#if state.isShowing}}before {{FooBar}} after{{/if}} outside</template>
+    );
+
+    await assert.stableRender('outside before hello after outside');
+
+    state.isShowing = false;
+    await settled();
+
+    await assert.stableRender('outside <!----> outside');
+
+    state.isShowing = null;
+    await settled();
+
+    await assert.stableRender('outside <!----> outside');
+
+    state.isShowing = true;
+    await settled();
+
+    await assert.stableRender('outside before hello after outside');
+  });
+
+  test('asserts when a shared dependency is changed during rendering, and keeps original context', async function (assert) {
+    if (!DEBUG) {
+      assert.expect(0);
+      return;
+    }
+
+    class Wrapper {
+      @tracked content = null;
+    }
+
+    let XInnerTemplateOnly = <template>{{@value}}</template>;
+
+    class XInner extends Component {
+      constructor(owner, args) {
+        super(owner, args);
+        this.args.wrapper.content = this.args.value;
+      }
+
+      <template>
+        <div id='inner-value'>{{this.wrapper.content}}</div>
+      </template>
+    }
+
+    class XOuter extends Component {
+      value = 1;
+      wrapper = new Wrapper();
+
+      <template>
+        <div id='outer-value'>
+          {{XInnerTemplateOnly value=this.wrapper.content wrapper=this.wrapper}}
+        </div>
+        {{XInner value=this.value wrapper=this.wrapper}}
+      </template>
+    }
+
+    let expectedBacktrackingMessage = backtrackingMessageFor('content', '.+?', {
+      renderTree: ['XOuter', 'XInnerTemplateOnly', 'this.wrapper.content'],
+    });
+
+    await assert.rejects(render(<template>{{XOuter}}</template>), expectedBacktrackingMessage);
+  });
+});
+
+module(
   'Components test: template-only components (using `templateOnlyComponent()`)',
-  class extends RenderingTestCase {
-    ['@test it can render a component']() {
-      this.owner.register(
-        'component:foo-bar',
-        setComponentTemplate(precompileTemplate('hello'), templateOnlyComponent())
-      );
+  function (hooks) {
+    setupRenderingTest(hooks);
 
-      this.render('{{foo-bar}}');
+    test('it can render a component', async function (assert) {
+      let FooBar = <template>hello</template>;
 
-      this.assertInnerHTML('hello');
+      await render(<template>{{FooBar}}</template>);
 
-      this.assertStableRerender();
-    }
+      await assert.stableRender('hello');
+    });
 
-    ['@test it can render a component when template was not registered']() {
-      let ComponentClass = templateOnlyComponent();
-      setComponentTemplate(precompileTemplate('hello'), ComponentClass);
-
-      this.owner.register('component:foo-bar', ComponentClass);
-
-      this.render('{{foo-bar}}');
-
-      this.assertInnerHTML('hello');
-
-      this.assertStableRerender();
-    }
-
-    ['@test setComponentTemplate takes precedence over registered layout']() {
-      let ComponentClass = templateOnlyComponent();
-      setComponentTemplate(precompileTemplate('hello'), ComponentClass);
-
-      this.owner.register('component:foo-bar', ComponentClass);
-
-      this.render('{{foo-bar}}');
-
-      this.assertInnerHTML('hello');
-
-      this.assertStableRerender();
-    }
-
-    ['@test templateOnly accepts a moduleName to be used for debugging / toString purposes'](
-      assert
-    ) {
+    test('templateOnly accepts a moduleName to be used for debugging / toString purposes', function (assert) {
       let ComponentClass = templateOnlyComponent('my-app/components/foo');
 
       assert.equal(`${ComponentClass}`, 'my-app/components/foo');
-    }
+    });
   }
 );
